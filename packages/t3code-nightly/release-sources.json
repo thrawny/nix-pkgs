@@ -1,14 +1,14 @@
 {
   "linux-x64": {
-    "resolved": "https://github.com/pingdotgg/t3code/releases/download/v0.1.14-nightly.20261129.5452/t3-0.1.14-nightly.20261129.5452-linux-x64.tar.gz",
-    "integrity": "sha256-IovvN356c8up+/YxZG7vO5IxSaAC6d8rb+8ZxnMCD4c="
+    "resolved": "https://github.com/pingdotgg/t3code/releases/download/v0.1.14-nightly.20261130.5508/t3-0.1.14-nightly.20261130.5508-linux-x64.tar.gz",
+    "integrity": "sha256-Ti4txVGlOoF68QP3KVcUzzFWUNMwmLobjWr6Tpyap60="
   },
   "linux-arm64": {
-    "resolved": "https://github.com/pingdotgg/t3code/releases/download/v0.1.14-nightly.20261129.5452/t3-0.1.14-nightly.20261129.5452-linux-arm64.tar.gz",
-    "integrity": "sha256-mjjo4p9nWERnut6SDX5+nWKmpLMgmBIH9UORozi36vE="
+    "resolved": "https://github.com/pingdotgg/t3code/releases/download/v0.1.14-nightly.20261130.5508/t3-0.1.14-nightly.20261130.5508-linux-arm64.tar.gz",
+    "integrity": "sha256-c7LKdrmzMy2yB7MtiTUBUN1jHC+L50Jdnm5DNq22/6U="
   },
   "darwin-arm64": {
-    "resolved": "https://github.com/pingdotgg/t3code/releases/download/v0.1.14-nightly.20261129.5452/t3-0.1.14-nightly.20261129.5452-darwin-arm64.tar.gz",
-    "integrity": "sha256-n9bkGDMNejUe0eqPdAGjYuPHUeQeS87SUv3sGDKQa10="
+    "resolved": "https://github.com/pingdotgg/t3code/releases/download/v0.1.14-nightly.20261130.5508/t3-0.1.14-nightly.20261130.5508-darwin-arm64.tar.gz",
+    "integrity": "sha256-dmvHv89zbYpW8z2oi7JLJaE7aN3efgzx7rfTyfshcq0="
   }
 }
