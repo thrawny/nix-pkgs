@@ -31,10 +31,17 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     mkdir -p "$out/lib/portless" "$out/bin"
     cp -r dist package.json "$out/lib/portless/"
     # A restricted adapter can replace the CLI on multi-user hosts without
-    # granting every account full Tailscale operator privileges.
-    substituteInPlace "$out/lib/portless/dist/cli.js" \
+    # granting every account full Tailscale operator privileges. The bundler
+    # puts the Tailscale code in a chunk whose name changes each release, so
+    # find it by content.
+    tailscaleModules=$(grep -lF 'var TAILSCALE_BINARY = "tailscale";' "$out"/lib/portless/dist/*.js || true)
+    if [ "$(printf '%s\n' "$tailscaleModules" | grep -c .)" -ne 1 ]; then
+      echo "expected exactly one portless module defining TAILSCALE_BINARY, found: $tailscaleModules" >&2
+      exit 1
+    fi
+    substituteInPlace "$tailscaleModules" \
       --replace-fail 'var TAILSCALE_BINARY = "tailscale";' 'var TAILSCALE_BINARY = ${builtins.toJSON tailscaleCommand};' \
-      --replace-fail 'const maxAttempts = 3;' 'const maxAttempts = 32;'
+      --replace-fail 'const maxAttempts = options.preferredPort === void 0 ? 3 : 1;' 'const maxAttempts = options.preferredPort === void 0 ? 32 : 1;'
     makeWrapper ${lib.getExe nodejs_24} "$out/bin/portless" \
       --add-flags "$out/lib/portless/dist/cli.js" \
       --prefix PATH : ${
