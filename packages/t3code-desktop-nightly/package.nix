@@ -24,8 +24,9 @@ let
     inherit pname version src;
   };
 
-  # The FHS environment needs a store-backed font configuration, not the
-  # host's /etc/fonts paths (which may not exist inside the namespace).
+  # The FHS environment needs a store-backed font configuration, because the
+  # host's /etc/fonts may not exist inside the namespace. When it does, its
+  # fonts.conf adds the host's fonts, such as the ones NixOS installs.
   fontsConfBase = makeFontsConf {
     fontDirectories = [
       dejavu_fonts
@@ -37,7 +38,8 @@ let
     substitute ${fontsConfBase} "$out" \
       --replace-fail \
         '<include ignore_missing="yes">/etc/fonts/conf.d</include>' \
-        '<include ignore_missing="yes">${fontconfig.out}/etc/fonts/conf.d</include>'
+        '<include ignore_missing="yes">${fontconfig.out}/etc/fonts/conf.d</include>
+          <include ignore_missing="yes">/etc/fonts/fonts.conf</include>'
   '';
 in
 appimageTools.wrapType2 {
