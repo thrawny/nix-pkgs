@@ -313,7 +313,7 @@ class T3DesktopNightlyTests(unittest.TestCase):
 
 
 class OpenclawCodexPluginTests(unittest.TestCase):
-    def test_pins_unbundled_dependencies_except_the_codex_cli(self):
+    def test_pins_unbundled_dependencies_without_optional_ones(self):
         packages = {
             "@openclaw/codex@2026.12.3": {
                 "dist": {"integrity": "sha512-plugin"},
@@ -326,6 +326,11 @@ class OpenclawCodexPluginTests(unittest.TestCase):
                 },
             },
             "zod@4.6.7": {"version": "4.6.7", "dist": {"integrity": "sha512-zod"}},
+            "@openai/codex@0.172.0": {
+                "version": "0.172.0",
+                "dist": {"integrity": "sha512-codex"},
+                "optionalDependencies": {"@openai/codex-linux-x64": "0.172.0"},
+            },
             "@openclaw/fs-safe@0.28.2": {
                 "version": "0.28.2",
                 "dist": {"integrity": "sha512-fs"},
@@ -344,6 +349,7 @@ class OpenclawCodexPluginTests(unittest.TestCase):
                 "openclawVersion": "2026.12.3-1",
                 "integrity": "sha512-plugin",
                 "dependencies": {
+                    "@openai/codex": {"version": "0.172.0", "integrity": "sha512-codex"},
                     "@openclaw/fs-safe": {"version": "0.28.2", "integrity": "sha512-fs"},
                     "zod": {"version": "4.6.7", "integrity": "sha512-zod"},
                 },

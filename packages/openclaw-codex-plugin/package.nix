@@ -10,7 +10,8 @@
 # plugin root for one OpenClaw release. Install it under that gateway's
 # dist-runtime/extensions/codex and link node_modules/openclaw to the gateway.
 # sources.json pins the runtime dependencies the release does not bundle,
-# without their optional native helpers. @openai/codex is omitted: set
+# without their optional dependencies. OpenClaw requires @openai/codex to be
+# installed, but its platform binaries are optional and left out: set
 # plugins.entries.codex.config.appServer.command to a Codex binary instead.
 let
   sources = lib.importJSON ./sources.json;
@@ -50,6 +51,7 @@ stdenvNoCC.mkDerivation {
     runHook preInstallCheck
     # Import every runtime dependency from the plugin root. Several load only
     # through dynamic imports, so importing dist/index.js alone would miss them.
+    # @openai/codex is a command launcher with nothing to import.
     (cd "$out" && node --input-type=module -e '
       import { readFileSync } from "node:fs";
       const { dependencies } = JSON.parse(readFileSync("package.json", "utf8"));

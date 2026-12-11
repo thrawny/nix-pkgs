@@ -286,15 +286,16 @@ def openclaw_codex_plugin_sources(
 ) -> dict:
     """Pin the Codex plugin and the runtime dependencies it does not bundle.
 
-    @openai/codex is left out because the gateway config names a Codex binary.
-    Optional dependencies of those packages, such as native helpers, are not
-    installed; they must stay optional for the plugin to load.
+    OpenClaw refuses to load the plugin unless every declared dependency is
+    installed, so @openai/codex is pinned too. Optional dependencies of those
+    packages, such as Codex's platform binaries and fs-safe's native helpers,
+    are not installed; the gateway config names a Codex binary instead.
     """
     plugin = view(f"@openclaw/codex@{version}")
     bundled = set(plugin.get("bundleDependencies") or [])
     dependencies = {}
     for name, spec in sorted(plugin.get("dependencies", {}).items()):
-        if name == "@openai/codex" or name in bundled:
+        if name in bundled:
             continue
         if not re.fullmatch(r"\d+\.\d+\.\d+", spec):
             raise RuntimeError(f"Codex plugin dependency {name} is not pinned: {spec}")
