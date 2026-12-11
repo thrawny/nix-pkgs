@@ -302,11 +302,69 @@ class T3DesktopNightlyTests(unittest.TestCase):
             ),
             patch.object(updater, "update_portless", return_value=(False, None)),
             patch.object(updater, "update_posthog_cli", return_value=(False, None)),
+            patch.object(
+                updater, "update_openclaw_codex_plugin", return_value=(False, None)
+            ),
             patch.dict(updater.os.environ, {}, clear=True),
             patch("sys.stdout", new_callable=io.StringIO),
         ):
             self.assertEqual(updater.main(), 0)
         self.assertEqual(calls, ["server", "desktop"])
+
+
+class OpenclawCodexPluginTests(unittest.TestCase):
+    def test_pins_unbundled_dependencies_except_the_codex_cli(self):
+        packages = {
+            "@openclaw/codex@2026.12.3": {
+                "dist": {"integrity": "sha512-plugin"},
+                "bundleDependencies": ["acorn"],
+                "dependencies": {
+                    "@openai/codex": "0.172.0",
+                    "acorn": "8.19.0",
+                    "zod": "4.6.7",
+                    "@openclaw/fs-safe": "0.28.2",
+                },
+            },
+            "zod@4.6.7": {"version": "4.6.7", "dist": {"integrity": "sha512-zod"}},
+            "@openclaw/fs-safe@0.28.2": {
+                "version": "0.28.2",
+                "dist": {"integrity": "sha512-fs"},
+                "optionalDependencies": {"jszip": "^3.10.2"},
+            },
+        }
+
+        sources = updater.openclaw_codex_plugin_sources(
+            "2026.12.3", "2026.12.3-1", view=packages.__getitem__
+        )
+
+        self.assertEqual(
+            sources,
+            {
+                "version": "2026.12.3",
+                "openclawVersion": "2026.12.3-1",
+                "integrity": "sha512-plugin",
+                "dependencies": {
+                    "@openclaw/fs-safe": {"version": "0.28.2", "integrity": "sha512-fs"},
+                    "zod": {"version": "4.6.7", "integrity": "sha512-zod"},
+                },
+            },
+        )
+
+    def test_dependency_with_its_own_dependencies_is_rejected(self):
+        packages = {
+            "@openclaw/codex@2026.12.3": {
+                "dist": {"integrity": "sha512-plugin"},
+                "dependencies": {"ws": "8.22.0"},
+            },
+            "ws@8.22.0": {
+                "version": "8.22.0",
+                "dist": {"integrity": "sha512-ws"},
+                "dependencies": {"other": "1.0.0"},
+            },
+        }
+
+        with self.assertRaises(RuntimeError):
+            updater.openclaw_codex_plugin_sources("2026.12.3", "2026.12.3-1", view=packages.__getitem__)
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ Personal Nix package set for small or finicky packages that do not belong in dot
 - `t3code-desktop-nightly` - T3 Code desktop AppImage matching our nightly CLI/server release (Linux x86_64), with a separate launcher and icon. Updates are managed by Nix, not the app's self-updater.
 - `posthog-cli` - PostHog CLI from the official release binaries.
 - `portless` - Named development URLs with optional Tailscale sharing, using Node 24.
+- `openclaw-codex-plugin` - OpenClaw's Codex runtime plugin, which nix-openclaw stopped packaging at 2026.12.2. Its version follows the gateway nix-openclaw ships, and it installs inside that gateway's extensions directory.
 
 ## Usage
 

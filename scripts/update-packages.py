@@ -3,7 +3,8 @@
 
 The script follows stable releases except for packages that explicitly expose a
 nightly output. It updates local derivations but never follows moving branches
-like main.
+like main, except openclaw-codex-plugin, which follows the OpenClaw version
+nix-openclaw's main branch pins.
 """
 
 from __future__ import annotations
@@ -261,6 +262,74 @@ def update_t3code_desktop_nightly() -> tuple[bool, str | None]:
     return True, f"t3code-desktop-nightly: {current} -> {latest}"
 
 
+NIX_OPENCLAW_REPORT = (
+    "https://raw.githubusercontent.com/openclaw/nix-openclaw/main/"
+    "nix/generated/openclaw-runtime-plugins/report.json"
+)
+
+
+def npm_package(spec: str) -> dict:
+    # Keep npm's warnings on stderr out of the JSON.
+    print(f"$ npm view {spec} --json", file=sys.stderr)
+    result = subprocess.run(
+        ["npm", "view", spec, "--json"],
+        cwd=ROOT,
+        check=True,
+        text=True,
+        stdout=subprocess.PIPE,
+    )
+    return json.loads(result.stdout)
+
+
+def openclaw_codex_plugin_sources(
+    version: str, openclaw_version: str, view=npm_package
+) -> dict:
+    """Pin the Codex plugin and the runtime dependencies it does not bundle.
+
+    @openai/codex is left out because the gateway config names a Codex binary.
+    Optional dependencies of those packages, such as native helpers, are not
+    installed; they must stay optional for the plugin to load.
+    """
+    plugin = view(f"@openclaw/codex@{version}")
+    bundled = set(plugin.get("bundleDependencies") or [])
+    dependencies = {}
+    for name, spec in sorted(plugin.get("dependencies", {}).items()):
+        if name == "@openai/codex" or name in bundled:
+            continue
+        if not re.fullmatch(r"\d+\.\d+\.\d+", spec):
+            raise RuntimeError(f"Codex plugin dependency {name} is not pinned: {spec}")
+        dependency = view(f"{name}@{spec}")
+        if dependency.get("dependencies"):
+            raise RuntimeError(f"Codex plugin dependency {name} has its own dependencies")
+        dependencies[name] = {
+            "version": dependency["version"],
+            "integrity": dependency["dist"]["integrity"],
+        }
+    return {
+        "version": version,
+        "openclawVersion": openclaw_version,
+        "integrity": plugin["dist"]["integrity"],
+        "dependencies": dependencies,
+    }
+
+
+def update_openclaw_codex_plugin() -> tuple[bool, str | None]:
+    sources_path = ROOT / "packages/openclaw-codex-plugin/sources.json"
+    current = json.loads(sources_path.read_text())
+    # Follow the gateway nix-openclaw ships, not npm's latest plugin. A hotfix
+    # gateway such as 2026.7.1-2 runs plugins published at 2026.7.1.
+    with urllib.request.urlopen(NIX_OPENCLAW_REPORT, timeout=60) as response:
+        report = json.load(response)
+    latest = report["runtimePluginVersion"]
+    openclaw_version = report["openclawVersion"]
+    if (current["version"], current.get("openclawVersion")) == (latest, openclaw_version):
+        print(f"openclaw-codex-plugin already up to date ({latest})")
+        return False, None
+    sources = openclaw_codex_plugin_sources(latest, openclaw_version)
+    sources_path.write_text(json.dumps(sources, indent=2) + "\n")
+    return True, f"openclaw-codex-plugin: {current['version']} -> {latest}"
+
+
 POSTHOG_CLI_TARGETS = {
     "x86_64-linux": "x86_64-unknown-linux-gnu",
     "aarch64-linux": "aarch64-unknown-linux-gnu",
@@ -346,6 +415,7 @@ def main() -> int:
         update_t3code_desktop_nightly,
         update_portless,
         update_posthog_cli,
+        update_openclaw_codex_plugin,
     ):
         did_change, message = updater()
         if did_change and message:

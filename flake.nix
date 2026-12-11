@@ -24,6 +24,7 @@
           pkgs = pkgsFor system;
         in
         rec {
+          openclaw-codex-plugin = pkgs.callPackage ./packages/openclaw-codex-plugin/package.nix { };
           posthog-cli = pkgs.callPackage ./packages/posthog-cli/package.nix { };
           portless = pkgs.callPackage ./packages/portless/package.nix { };
           t3code = pkgs.callPackage ./packages/t3code/package.nix { };
@@ -42,6 +43,7 @@
       overlays.default =
         final: prev:
         {
+          openclaw-codex-plugin = final.callPackage ./packages/openclaw-codex-plugin/package.nix { };
           posthog-cli = final.callPackage ./packages/posthog-cli/package.nix { };
           portless = final.callPackage ./packages/portless/package.nix { };
           t3code = final.callPackage ./packages/t3code/package.nix { };

@@ -106,7 +106,7 @@ jobs:
       - name: Build Linux packages
         run: |
           set -euo pipefail
-          nix build .#portless .#posthog-cli .#t3code .#t3code-nightly .#t3code-desktop-nightly --print-out-paths > "$RUNNER_TEMP/linux-package-paths"
+          nix build .#openclaw-codex-plugin .#portless .#posthog-cli .#t3code .#t3code-nightly .#t3code-desktop-nightly --print-out-paths > "$RUNNER_TEMP/linux-package-paths"
 
       - name: Smoke test Linux packages
         run: |
