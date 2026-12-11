@@ -24,8 +24,6 @@
           pkgs = pkgsFor system;
         in
         rec {
-          acpx = pkgs.callPackage ./packages/acpx/package.nix { };
-          firecrawl-cli = pkgs.callPackage ./packages/firecrawl-cli/package.nix { };
           posthog-cli = pkgs.callPackage ./packages/posthog-cli/package.nix { };
           portless = pkgs.callPackage ./packages/portless/package.nix { };
           t3code = pkgs.callPackage ./packages/t3code/package.nix { };
@@ -35,9 +33,7 @@
           t3-nightly = t3code-nightly;
           default = t3code;
         }
-        // nixpkgs.lib.optionalAttrs (system == "x86_64-linux") rec {
-          herdr-core = pkgs.callPackage ./packages/herdr-core/package.nix { };
-          herdr-app = pkgs.callPackage ./packages/herdr-app/package.nix { inherit herdr-core; };
+        // nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
           t3code-desktop = pkgs.callPackage ./packages/t3code-desktop/package.nix { };
           t3code-desktop-nightly = pkgs.callPackage ./packages/t3code-desktop-nightly/package.nix { };
         }
@@ -46,8 +42,6 @@
       overlays.default =
         final: prev:
         {
-          acpx = final.callPackage ./packages/acpx/package.nix { };
-          firecrawl-cli = final.callPackage ./packages/firecrawl-cli/package.nix { };
           posthog-cli = final.callPackage ./packages/posthog-cli/package.nix { };
           portless = final.callPackage ./packages/portless/package.nix { };
           t3code = final.callPackage ./packages/t3code/package.nix { };
@@ -56,8 +50,6 @@
           t3-nightly = final.t3code-nightly;
         }
         // prev.lib.optionalAttrs (prev.stdenv.hostPlatform.system == "x86_64-linux") {
-          herdr-core = final.callPackage ./packages/herdr-core/package.nix { };
-          herdr-app = final.callPackage ./packages/herdr-app/package.nix { };
           t3code-desktop = final.callPackage ./packages/t3code-desktop/package.nix { };
           t3code-desktop-nightly = final.callPackage ./packages/t3code-desktop-nightly/package.nix { };
         };

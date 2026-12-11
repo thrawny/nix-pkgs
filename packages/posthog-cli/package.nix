@@ -10,24 +10,24 @@
 }:
 
 let
-  version = "0.8.4";
+  version = "0.20.2";
   platform =
     {
       x86_64-linux = {
         target = "x86_64-unknown-linux-gnu";
-        hash = "sha256-fwVolGatvGCAlYQUHK3LB6oZLD5lu6+v2Pq2BWV6bWg=";
+        hash = "sha256-hQ8oyXcBGRUwqzh0/1YdwAGZgQBF1oOIv6gxKO52RGE=";
       };
       aarch64-linux = {
         target = "aarch64-unknown-linux-gnu";
-        hash = "sha256-rSetgetjxubPqhoRSqoW/2OhDu1EbKuBdx6/j5luznY=";
+        hash = "sha256-F8Yl4LHcomntJSiZ/qrOqsGXFUi9yLIKsAG8MujQyZg=";
       };
       x86_64-darwin = {
         target = "x86_64-apple-darwin";
-        hash = "sha256-AESmizjkL1Erwk6SYzG3X/8CnjJVhM7AY5nod+eU0fI=";
+        hash = "sha256-kchJrZHIy6fUMaO4mGFWvZZ7hSS4rzy1m3jucrQptgc=";
       };
       aarch64-darwin = {
         target = "aarch64-apple-darwin";
-        hash = "sha256-7pEPXprg+xFlvc+zA9MZIQSQOi0AMZD0V0mBjI5ePdE=";
+        hash = "sha256-bFxt2k1087H8qpI0Fa1L05iz7PeBqQEX4B8Ks2eg4FY=";
       };
     }
     .${stdenv.hostPlatform.system};

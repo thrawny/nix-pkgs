@@ -16,75 +16,94 @@ updater = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(updater)
 
 
-class HerdrReleaseTests(unittest.TestCase):
-    def test_release_updates_version_and_checksum_for_both_packages(self):
-        for component in ("app", "core"):
-            with self.subTest(component=component), tempfile.TemporaryDirectory() as tmp:
-                root = Path(tmp)
-                package = root / f"packages/herdr-{component}/package.nix"
-                package.parent.mkdir(parents=True)
-                package.write_text(
-                    '  version = "0.1.0";\n'
-                    '  src = fetchurl {\n    hash = "old";\n  };\n'
-                )
-                release = {
-                    "version": "0.2.0",
-                    "targets": {
-                        "linux-x86_64": {
-                            "url": (
-                                f"https://releases.herdr.dev/{component}/0.2.0/"
-                                f"herdr-{component}-linux-x86_64.tar.gz"
-                            ),
-                            "sha256": "ab" * 32,
-                        }
-                    },
-                }
-                with (
-                    patch.object(updater, "ROOT", root),
-                    patch.object(
-                        updater.urllib.request, "urlopen",
-                        side_effect=lambda *a, **kw: io.BytesIO(json.dumps(release).encode()),
-                    ) as request,
-                ):
-                    changed, _ = updater.update_herdr(component)
-                    args, kwargs = request.call_args
-                    self.assertEqual(
-                        args[0].full_url,
-                        f"https://releases.herdr.dev/{component}/latest.json",
-                    )
-                    self.assertEqual(
-                        args[0].get_header("User-agent"), "nix-pkgs-updater/1.0"
-                    )
-                    self.assertEqual(kwargs, {"timeout": 60})
-                    self.assertTrue(changed)
-                    self.assertEqual(updater.current_version(package), "0.2.0")
-                    integrity = "sha256-" + base64.b64encode(bytes.fromhex("ab" * 32)).decode()
-                    self.assertIn(f'hash = "{integrity}";', package.read_text())
-                    self.assertEqual(updater.update_herdr(component), (False, None))
+class PosthogCliReleaseTests(unittest.TestCase):
+    package = """  version = "0.1.0";
+  platform =
+    {
+      x86_64-linux = {
+        target = "x86_64-unknown-linux-gnu";
+        hash = "old";
+      };
+      aarch64-linux = {
+        target = "aarch64-unknown-linux-gnu";
+        hash = "old";
+      };
+      x86_64-darwin = {
+        target = "x86_64-apple-darwin";
+        hash = "old";
+      };
+      aarch64-darwin = {
+        target = "aarch64-apple-darwin";
+        hash = "old";
+      };
+    }
+"""
 
-    def test_unverifiable_release_leaves_package_untouched(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            package = root / "packages/herdr-app/package.nix"
-            package.parent.mkdir(parents=True)
-            original = 'version = "0.1.0";\nsrc = fetchurl {\n hash = "old";\n};\n'
-            package.write_text(original)
-            asset_url = "https://releases.herdr.dev/app/0.2.0/herdr-app-linux-x86_64.tar.gz"
-            for asset in (
-                {"url": asset_url, "sha256": "bad"},
-                {"url": "https://example.com/wrong", "sha256": "ab" * 32},
-            ):
-                release = {"version": "0.2.0", "targets": {"linux-x86_64": asset}}
-                with (
-                    patch.object(updater, "ROOT", root),
-                    patch.object(
-                        updater.urllib.request, "urlopen",
-                        return_value=io.BytesIO(json.dumps(release).encode()),
-                    ),
-                    self.assertRaises(RuntimeError),
-                ):
-                    updater.update_herdr("app")
-                self.assertEqual(package.read_text(), original)
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        root_patch = patch.object(updater, "ROOT", root)
+        root_patch.start()
+        self.addCleanup(root_patch.stop)
+        self.path = root / "packages/posthog-cli/package.nix"
+        self.path.parent.mkdir(parents=True)
+        self.path.write_text(self.package)
+
+    def respond(self, release):
+        refs = [
+            {"ref": f"refs/tags/posthog-cli/v{version}"}
+            for version in ("0.1.0", "0.10.0", "0.9.0")
+        ]
+
+        def urlopen(url, timeout):
+            if url.endswith("/git/matching-refs/tags/posthog-cli/v"):
+                return io.BytesIO(json.dumps(refs).encode())
+            self.assertTrue(url.endswith("/releases/tags/posthog-cli%2Fv0.10.0"))
+            if release is None:
+                raise updater.urllib.error.HTTPError(url, 404, "Not Found", None, None)
+            return io.BytesIO(json.dumps(release).encode())
+
+        return patch.object(updater.urllib.request, "urlopen", side_effect=urlopen)
+
+    def assets(self, digests):
+        base = "https://github.com/PostHog/posthog/releases/download/posthog-cli/v0.10.0"
+        return [
+            {
+                "name": f"posthog-cli-{target}.tar.gz",
+                "browser_download_url": f"{base}/posthog-cli-{target}.tar.gz",
+                "digest": digest,
+            }
+            for target, digest in zip(updater.POSTHOG_CLI_TARGETS.values(), digests)
+        ]
+
+    def test_release_updates_version_and_every_platform_hash(self):
+        digests = [f"sha256:{byte * 32}" for byte in ("ab", "cd", "ef", "12")]
+        with self.respond({"assets": self.assets(digests)}):
+            changed, message = updater.update_posthog_cli()
+        self.assertTrue(changed)
+        self.assertIn("0.1.0 -> 0.10.0", message)
+        text = self.path.read_text()
+        self.assertEqual(updater.current_version(self.path), "0.10.0")
+        for digest in digests:
+            integrity = "sha256-" + base64.b64encode(bytes.fromhex(digest[7:])).decode()
+            self.assertIn(f'hash = "{integrity}";', text)
+        self.assertNotIn('"old"', text)
+
+    def test_unpublished_or_unverifiable_release_leaves_package_untouched(self):
+        for release in (
+            None,
+            {"prerelease": True, "assets": []},
+            {"assets": self.assets(["sha256:" + "ab" * 32] * 3)},
+            {"assets": self.assets(["sha256:bad"] * 4)},
+        ):
+            with self.subTest(release=release), self.respond(release):
+                if release is None or release.get("prerelease"):
+                    self.assertEqual(updater.update_posthog_cli(), (False, None))
+                else:
+                    with self.assertRaisesRegex(RuntimeError, "Missing posthog-cli"):
+                        updater.update_posthog_cli()
+            self.assertEqual(self.path.read_text(), self.package)
 
 
 class T3ReleaseTests(unittest.TestCase):
@@ -267,7 +286,6 @@ class T3DesktopNightlyTests(unittest.TestCase):
     def test_main_updates_server_before_desktop(self):
         calls = []
         with (
-            patch.object(updater, "update_acpx", return_value=(False, None)),
             patch.object(updater, "update_t3code", return_value=(False, None)),
             patch.object(
                 updater,
@@ -282,10 +300,8 @@ class T3DesktopNightlyTests(unittest.TestCase):
                     "desktop updated",
                 ),
             ),
-            patch.object(updater, "update_firecrawl_cli", return_value=(False, None)),
             patch.object(updater, "update_portless", return_value=(False, None)),
-            patch.object(updater, "update_herdr_app", return_value=(False, None)),
-            patch.object(updater, "update_herdr_core", return_value=(False, None)),
+            patch.object(updater, "update_posthog_cli", return_value=(False, None)),
             patch.dict(updater.os.environ, {}, clear=True),
             patch("sys.stdout", new_callable=io.StringIO),
         ):
