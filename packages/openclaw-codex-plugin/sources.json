@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.8",
-  "openclawVersion": "2026.12.8",
-  "integrity": "sha512-GahYKqbTgOwFsHC10z3e78DkVUUWmob1Xu03R7fxzjCFUtdPHSwASqwC+w9xxpu7k4tetWVL1j1jj5KtZDw8nA==",
+  "version": "2026.12.9",
+  "openclawVersion": "2026.12.9",
+  "integrity": "sha512-g4hD47/Xu9E/6wluhISn/xseL9gpg9Hr55cd0mdyTSCT8ik1NcYFmV5C5preaSuUUW19eP5f3GEJVQvc/CdAaw==",
   "dependencies": {
     "@openai/codex": {
       "version": "0.175.0",
@@ -12,20 +12,20 @@
       "integrity": "sha512-E427wECKcxzy57PdDCaK4jAextCkmgq5RL8SF4osJZuSRSad/re2ES+t4toyWDpt652FsrGL/cGLmMOOmkPreg=="
     },
     "semver": {
-      "version": "7.8.5",
-      "integrity": "sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA=="
+      "version": "7.8.6",
+      "integrity": "sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw=="
     },
     "smol-toml": {
       "version": "1.9.1",
       "integrity": "sha512-j7WyPdf0CJoutMzMoPLF/bVXHtKZIT9Rb4eGeEbWw8X2t5oirjPgpL+OpaENZrILYaXqYwnVH+qgUwVbl+pUJQ=="
     },
     "typebox": {
-      "version": "1.4.3",
-      "integrity": "sha512-u3nyf7ZciAv1GOijVpI0TDt9At5wmEi7lSHSlRrnjuThv1DcB7fgGBqqrz+fGZ54jAfTpOOX0JXwxSIg3pnxQA=="
+      "version": "1.4.5",
+      "integrity": "sha512-cRcb2hVtmv4XEQlXpKsEHYAjCHMKrhl1DFnCR50JiqUsd54OGkipWGgeedUVbAzBlbIFnQN9AULbcIe2mRuVnA=="
     },
     "ws": {
-      "version": "8.22.0",
-      "integrity": "sha512-Ydggc987+RO0AnWtZ/7Wq9FtNvcrL1b/RO0ud9mWjUPgDrsAAwQSF51sm2hm1XofbU/4jkpGEsLFsZZxU+1DOg=="
+      "version": "8.23.0",
+      "integrity": "sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ=="
     },
     "zod": {
       "version": "4.6.7",
