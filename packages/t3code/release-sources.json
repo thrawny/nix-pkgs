@@ -1,14 +1,14 @@
 {
   "linux-x64": {
-    "resolved": "https://github.com/pingdotgg/t3code/releases/download/v0.1.15/t3-0.1.15-linux-x64.tar.gz",
-    "integrity": "sha256-6oCRPN+2yCNhTKwRDchrMtx6n7M2nO2s6gKe8IQU56Q="
+    "resolved": "https://github.com/pingdotgg/t3code/releases/download/v0.1.16/t3-0.1.16-linux-x64.tar.gz",
+    "integrity": "sha256-8bp+86ZAEmz9/9Mo4t28PWNKolEYmInxCyJCpIHUE8o="
   },
   "linux-arm64": {
-    "resolved": "https://github.com/pingdotgg/t3code/releases/download/v0.1.15/t3-0.1.15-linux-arm64.tar.gz",
-    "integrity": "sha256-59xbuNX9AFn7yjFIEP0S5eQrZfQiJRQFnmzRuMRnABU="
+    "resolved": "https://github.com/pingdotgg/t3code/releases/download/v0.1.16/t3-0.1.16-linux-arm64.tar.gz",
+    "integrity": "sha256-RGY9WCyVB3Tvn7FQc0nZYQLdPnH1tyiojiCs9ntEfAQ="
   },
   "darwin-arm64": {
-    "resolved": "https://github.com/pingdotgg/t3code/releases/download/v0.1.15/t3-0.1.15-darwin-arm64.tar.gz",
-    "integrity": "sha256-3yh5QOjHWyP3Zrx3EQNR4dRWmrnp5idzzE462+EAnWQ="
+    "resolved": "https://github.com/pingdotgg/t3code/releases/download/v0.1.16/t3-0.1.16-darwin-arm64.tar.gz",
+    "integrity": "sha256-qctVo5yY59E16WbtzMIioIx926I8lQ5nMKPgRe/XFLE="
   }
 }
