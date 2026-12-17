@@ -1,11 +1,11 @@
 {
-  "version": "2026.12.12",
-  "openclawVersion": "2026.12.12",
-  "integrity": "sha512-Y6vOsBlPY0A7HekJhNX8nlnQxilAPQK5IwRTFGwxnPF735RCCfaARjgLW12VfeCvCMsmhiBRo4n3E4ctvY1Hpg==",
+  "version": "2026.12.14",
+  "openclawVersion": "2026.12.14",
+  "integrity": "sha512-6bnWmjR1CE00ZdgcXxo1o6/nUCbdwFZbH6RURrJhamRdlOxsZJlmsBxqjGOcpzde32VLwperu2UMJfwm6bHWdw==",
   "dependencies": {
     "@openai/codex": {
-      "version": "0.177.4",
-      "integrity": "sha512-lfogbYX9uDPAxBbIsVx1RbkYqwmi3Ir8EtY5O/yc3C2/lw0wFT91gNxh52Pv3jAymVjG67t5xByWEms3IX7rpw=="
+      "version": "0.178.0",
+      "integrity": "sha512-DuGFizIjJCu0g9bAfstSBgZDlmAj1IxelDnzWQD0yzRp9AZP/ZSYnf8TcoAUA3znmi+kusmAvqZF+gugeB04AQ=="
     },
     "@openclaw/fs-safe": {
       "version": "0.28.2",
