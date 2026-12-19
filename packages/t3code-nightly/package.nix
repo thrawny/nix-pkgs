@@ -2,8 +2,8 @@
 
 callPackage ../t3code/build.nix {
   pname = "t3code-nightly";
-  version = "0.1.17-nightly.20261218.6418";
-  srcHash = "sha512-ZRz+qDddymK4p/Zuf1sKYJyljk3NKTTSPK+SwjPszAsQpMEH+kMGcysGnzAmxlw98SSP8TH/pP6w3m+NXDDXwQ==";
+  version = "0.1.18-nightly.20261219.6478";
+  srcHash = "sha512-rBaN3ltmoddJlMIen47q4ZG/XeOvdnLZO7epPb1B94E4UlH0Lid1GYHPI1EgFmI2kvBemJDNKgRRrAdBa7LUTg==";
   releaseSourcesFile = ./release-sources.json;
   packageJsonFile = ./package.json;
   packageLockFile = ./package-lock.json;
