@@ -1,6 +1,6 @@
 {
   "name": "t3",
-  "version": "0.1.18-nightly.20261220.6517",
+  "version": "0.1.18-nightly.20261221.6587",
   "description": "T3 Code CLI. Downloads the self-contained executable for this platform from the GitHub Release.",
   "license": "MIT",
   "repository": {
@@ -19,6 +19,6 @@
     "node": ">=20.11"
   },
   "t3code": {
-    "databaseMigration": 170
+    "databaseMigration": 173
   }
 }
