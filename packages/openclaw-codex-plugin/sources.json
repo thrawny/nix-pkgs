@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.17",
-  "openclawVersion": "2026.12.17",
-  "integrity": "sha512-bxKGf3+cjXqIZGvd/XNYFxcuGHo6TGlfBGjG3pY92giJjBT7yptgbeZE2Yvjjh3M+elhZtXlWmOnNAXggC8uGg==",
+  "version": "2026.12.18",
+  "openclawVersion": "2026.12.18",
+  "integrity": "sha512-JJvEsf/AgDq9I6+NKQRDiFtwiDERCBNF600LhP5wXtq3oBfkFVFzMtKih745WkaaPaR5YEWLYkREW4ElAJz4Fw==",
   "dependencies": {
     "@openai/codex": {
       "version": "0.179.0",
