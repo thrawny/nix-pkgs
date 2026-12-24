@@ -1,15 +1,15 @@
 {
-  "version": "2026.12.18",
-  "openclawVersion": "2026.12.18",
-  "integrity": "sha512-JJvEsf/AgDq9I6+NKQRDiFtwiDERCBNF600LhP5wXtq3oBfkFVFzMtKih745WkaaPaR5YEWLYkREW4ElAJz4Fw==",
+  "version": "2026.12.20",
+  "openclawVersion": "2026.12.20",
+  "integrity": "sha512-tkjg6ozQ9BGuHwhH4rtdL07Q2ezCN6oYbC3AOLHZ81pGRx1n3kg7rnQS0iYq4vhxRzvTaZtCi6ZNxjnVMDLkkg==",
   "dependencies": {
     "@openai/codex": {
-      "version": "0.179.0",
-      "integrity": "sha512-lLH1ba5CW1xIqlyMLUttVB/zL+TZ+z+2BpBIJ0aczOooIhiNA+XgDpPiG9PMh4XwKAxFBwl5bPeyoiICYVRtgA=="
+      "version": "0.180.0",
+      "integrity": "sha512-zzTQhaseqFwVMeOSQmZEsNfdB/WfNwntpu2AQ9LBpolgdCPJswsdPSbjqT4e4jzrUjM/bcNyCtzoVEfk3UUNXA=="
     },
     "@openclaw/fs-safe": {
-      "version": "0.28.2",
-      "integrity": "sha512-E427wECKcxzy57PdDCaK4jAextCkmgq5RL8SF4osJZuSRSad/re2ES+t4toyWDpt652FsrGL/cGLmMOOmkPreg=="
+      "version": "0.29.1",
+      "integrity": "sha512-8G15sd9X3CPRCpyv5KTXgGewKGAaaFd13XKcGsvBBZau+uxeJQUHNVO5QYgX1zJF7IiewDvvPw6YGr5gq5N9+A=="
     },
     "semver": {
       "version": "7.8.6",
