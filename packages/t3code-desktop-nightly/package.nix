@@ -13,11 +13,11 @@
 
 let
   pname = "t3code-desktop-nightly";
-  version = "0.1.19-nightly.20261231.7085";
+  version = "0.1.19-nightly.20270101.7137";
 
   src = fetchurl {
     url = "https://github.com/pingdotgg/t3code/releases/download/v${version}/T3-Code-Nightly-x86_64.AppImage";
-    hash = "sha256-8uWhdQkBbpRXGWCjbRM5UBTEE2URCP5mYLEwSjlbA6E=";
+    hash = "sha256-4tkskF5zafpYVZuP5hLR/fAoOmLt2OHvt+oDFtDKwmI=";
   };
 
   appimageContents = appimageTools.extract {
