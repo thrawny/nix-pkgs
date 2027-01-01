@@ -43,6 +43,9 @@ jobs:
 
       - name: Check package releases
         id: update
+        env:
+          # Read-only. Lifts the API limit that shared runner addresses exhaust.
+          GITHUB_TOKEN: ${{ github.token }}
         run: nix develop -c scripts/update-packages.py
 
       - name: Summarize update

@@ -1,19 +1,222 @@
 import base64
+import email.message
+import email.utils
+import http.client
+import http.server
 import importlib.util
 import io
 import json
+import os
+import ssl
 import subprocess
+import sys
 import tarfile
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 spec = importlib.util.spec_from_file_location(
     "update_packages", Path(__file__).with_name("update-packages.py")
 )
 updater = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(updater)
+
+
+def http_error(code, reason="", headers=None, body=b""):
+    message = email.message.Message()
+    for name, value in (headers or {}).items():
+        message[name] = value
+    return updater.urllib.error.HTTPError(
+        "https://example.com/", code, reason, message, io.BytesIO(body)
+    )
+
+
+class FetchTests(unittest.TestCase):
+    api_url = "https://api.github.com/repos/owner/repo"
+
+    def setUp(self):
+        for patcher in (
+            patch.object(updater, "GITHUB_TOKEN", "test-token"),
+            patch("sys.stderr", new_callable=io.StringIO),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        sleep = patch.object(updater.time, "sleep")
+        self.sleep = sleep.start()
+        self.addCleanup(sleep.stop)
+
+    def fetch(self, *responses, url=api_url):
+        """Fetch url against the given responses; return the body and waits."""
+        self.sleep.reset_mock()
+        with patch.object(
+            updater.urllib.request, "urlopen", side_effect=responses
+        ) as self.urlopen:
+            body = updater.fetch(url)
+        return body, [call.args[0] for call in self.sleep.call_args_list]
+
+    def request_for(self, url):
+        self.fetch(io.BytesIO(b"ok"), url=url)
+        return self.urlopen.call_args.args[0]
+
+    def test_token_goes_only_to_the_github_api(self):
+        self.assertEqual(
+            self.request_for(self.api_url).get_header("Authorization"),
+            "Bearer test-token",
+        )
+        for url in (
+            updater.NIX_OPENCLAW_REPORT,
+            "https://github.com/owner/repo/releases/download/v1/SHA256SUMS",
+            "http://api.github.com/repos/owner/repo",
+            "https://api.github.com.example.com/",
+            "https://api.github.com@example.com/",
+            "https://api.github.com:8443/",
+        ):
+            with self.subTest(url=url):
+                self.assertFalse(self.request_for(url).has_header("Authorization"))
+
+    def test_redirect_drops_the_token(self):
+        request = self.request_for(self.api_url)
+        redirected = updater.urllib.request.HTTPRedirectHandler().redirect_request(
+            request, None, 302, "Found", {}, "https://example.com/elsewhere"
+        )
+        self.assertFalse(redirected.has_header("Authorization"))
+
+    def test_works_without_a_token(self):
+        with patch.object(updater, "GITHUB_TOKEN", None):
+            self.assertFalse(
+                self.request_for(self.api_url).has_header("Authorization")
+            )
+
+    def test_child_processes_do_not_inherit_the_token(self):
+        script = (
+            "import os, runpy, sys; "
+            "module = runpy.run_path(sys.argv[1]); "
+            "assert module['GITHUB_TOKEN'] == 'test-token'; "
+            "assert 'GITHUB_TOKEN' not in os.environ"
+        )
+        subprocess.run(
+            [sys.executable, "-c", script, updater.__file__],
+            env=os.environ | {"GITHUB_TOKEN": "test-token"},
+            check=True,
+        )
+
+    def test_retries_temporary_failures_with_backoff(self):
+        for failure, expected_waits in (
+            (lambda: http_error(403, "rate limit exceeded"), [60, 60]),
+            (
+                lambda: http_error(403, "Forbidden", {"X-RateLimit-Remaining": "0"}),
+                [60, 60],
+            ),
+            (
+                lambda: http_error(403, "Forbidden", body=b"a secondary rate limit"),
+                [60, 60],
+            ),
+            (lambda: http_error(429), [60, 60]),
+            (lambda: http_error(503, "Backend.max_conn reached"), [5, 10]),
+            (lambda: updater.urllib.error.URLError(ConnectionRefusedError()), [5, 10]),
+            (lambda: TimeoutError(), [5, 10]),
+            (lambda: http.client.IncompleteRead(b"partial"), [5, 10]),
+        ):
+            with self.subTest(failure=repr(failure())):
+                body, waits = self.fetch(failure(), failure(), io.BytesIO(b"ok"))
+                self.assertEqual(body, b"ok")
+                self.assertEqual(waits, expected_waits)
+
+    def test_rate_limit_after_other_failures_is_still_retried(self):
+        body, waits = self.fetch(
+            http_error(503), http_error(503), http_error(429), io.BytesIO(b"ok")
+        )
+        self.assertEqual((body, waits), (b"ok", [5, 10, 60]))
+
+    def test_connection_lost_while_reading_is_retried(self):
+        broken = MagicMock()
+        broken.__enter__.return_value.read.side_effect = ConnectionResetError
+        broken.__exit__.return_value = False
+        self.assertEqual(self.fetch(broken, io.BytesIO(b"ok")), (b"ok", [5]))
+
+    def test_connection_lost_while_reading_a_refusal_is_retried(self):
+        refusal = http_error(403, "Forbidden")
+        with patch.object(refusal, "read", side_effect=TimeoutError):
+            self.assertEqual(self.fetch(refusal, io.BytesIO(b"ok")), (b"ok", [60]))
+
+    def test_every_attempt_uses_a_new_authenticated_request(self):
+        self.fetch(http_error(503), http_error(503), io.BytesIO(b"ok"))
+        requests = [call.args[0] for call in self.urlopen.call_args_list]
+        self.assertEqual(len({id(request) for request in requests}), 3)
+        for request in requests:
+            self.assertEqual(request.get_header("Authorization"), "Bearer test-token")
+
+    def test_last_attempt_still_follows_a_repeated_redirect(self):
+        statuses = [503] * (updater.FETCH_ATTEMPTS - 1) + [200]
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == "/release":
+                    self.send_response(302)
+                    self.send_header("Location", "/asset")
+                else:
+                    self.send_response(statuses.pop(0))
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        with patch.dict(os.environ, {"no_proxy": "127.0.0.1"}):
+            updater.fetch(f"http://127.0.0.1:{server.server_port}/release")
+        self.assertEqual(statuses, [])
+
+    def test_gives_up_after_bounded_attempts(self):
+        failures = [http_error(503) for _ in range(updater.FETCH_ATTEMPTS + 1)]
+        with self.assertRaises(updater.urllib.error.HTTPError):
+            self.fetch(*failures)
+        self.assertEqual(self.urlopen.call_count, updater.FETCH_ATTEMPTS)
+        self.assertEqual(self.sleep.call_count, updater.FETCH_ATTEMPTS - 1)
+
+    def test_real_errors_fail_at_once(self):
+        for failure in (
+            http_error(401),
+            http_error(403, "Forbidden", {"X-RateLimit-Remaining": "59"}),
+            http_error(404),
+            updater.urllib.error.URLError(ssl.SSLCertVerificationError()),
+        ):
+            with self.subTest(failure=repr(failure)):
+                with self.assertRaises(type(failure)):
+                    self.fetch(failure, io.BytesIO(b"ok"))
+                self.assertEqual(self.urlopen.call_count, 1)
+                self.sleep.assert_not_called()
+
+    def test_waits_as_long_as_the_server_asks(self):
+        now = time.time()
+        for headers in (
+            {"Retry-After": "60"},
+            {"Retry-After": email.utils.formatdate(now + 60, usegmt=True)},
+            {"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": str(int(now + 60))},
+        ):
+            with self.subTest(headers=headers):
+                _, waits = self.fetch(http_error(429, headers=headers), io.BytesIO())
+                self.assertEqual(len(waits), 1)
+                self.assertAlmostEqual(waits[0], 60, delta=5)
+        _, waits = self.fetch(
+            http_error(503, headers={"Retry-After": "soon"}), io.BytesIO()
+        )
+        self.assertEqual(waits, [5])
+
+    def test_gives_up_when_asked_to_wait_too_long(self):
+        with self.assertRaises(updater.urllib.error.HTTPError) as caught:
+            self.fetch(http_error(429, headers={"Retry-After": "3600"}), io.BytesIO())
+        self.sleep.assert_not_called()
+        self.assertEqual(
+            caught.exception.__notes__,
+            [f"URL: {self.api_url}", "Gave up: the server asked to wait 3600s"],
+        )
 
 
 class PosthogCliReleaseTests(unittest.TestCase):
@@ -56,7 +259,8 @@ class PosthogCliReleaseTests(unittest.TestCase):
             for version in ("0.1.0", "0.10.0", "0.9.0")
         ]
 
-        def urlopen(url, timeout):
+        def urlopen(request, timeout):
+            url = request.full_url
             if url.endswith("/git/matching-refs/tags/posthog-cli/v"):
                 return io.BytesIO(json.dumps(refs).encode())
             self.assertTrue(url.endswith("/releases/tags/posthog-cli%2Fv0.10.0"))
@@ -121,9 +325,10 @@ class T3ReleaseTests(unittest.TestCase):
             updater.urllib.request, "urlopen", return_value=io.BytesIO(self.checksums())
         ) as request:
             sources = updater.t3code_release_sources(self.version)
-        request.assert_called_once_with(
+        request.assert_called_once()
+        self.assertEqual(
+            request.call_args.args[0].full_url,
             f"https://github.com/pingdotgg/t3code/releases/download/v{self.version}/SHA256SUMS",
-            timeout=60,
         )
         self.assertEqual(set(sources), set(self.platforms))
         for platform, source in sources.items():
@@ -250,9 +455,10 @@ class T3DesktopNightlyTests(unittest.TestCase):
         self.assertTrue(changed)
         self.assertIn(self.version, message)
         npm.assert_not_called()
-        request.assert_called_once_with(
+        request.assert_called_once()
+        self.assertEqual(
+            request.call_args.args[0].full_url,
             f"https://api.github.com/repos/pingdotgg/t3code/releases/tags/v{self.version}",
-            timeout=60,
         )
         self.assertEqual(updater.current_version(self.desktop), self.version)
         integrity = "sha256-" + base64.b64encode(bytes.fromhex("ab" * 32)).decode()

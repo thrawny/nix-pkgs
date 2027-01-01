@@ -10,19 +10,112 @@ nix-openclaw's main branch pins.
 from __future__ import annotations
 
 import base64
+import email.utils
+import http.client
 import json
 import os
 import re
 import shutil
+import ssl
 import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# Removed from the environment so that npm and other children never see it.
+GITHUB_TOKEN = os.environ.pop("GITHUB_TOKEN", None)
+
+FETCH_ATTEMPTS = 5
+FETCH_BACKOFF = 5  # seconds, doubled after each failed attempt
+RATE_LIMIT_WAIT = 60  # GitHub's minimum when it names no wait
+FETCH_MAX_WAIT = 120  # give up at once when a server asks for a longer wait
+
+
+def requested_wait(headers) -> float:
+    """Return how many seconds the server asked us to wait, or 0."""
+    retry_after = (headers.get("Retry-After") or "").strip()
+    if retry_after.isdecimal():
+        return int(retry_after)
+    if retry_after:
+        try:
+            until = email.utils.parsedate_to_datetime(retry_after).timestamp()
+        except ValueError:
+            return 0
+        return max(0, until - time.time())
+    reset = headers.get("X-RateLimit-Reset") or ""
+    if headers.get("X-RateLimit-Remaining") == "0" and reset.isdecimal():
+        return max(0, int(reset) - time.time())
+    return 0
+
+
+def is_rate_limit(error: urllib.error.HTTPError) -> bool:
+    # GitHub answers 403, not only 429, when a rate limit is exceeded. Any
+    # other 403 is a real refusal.
+    if error.code != 403:
+        return error.code == 429
+    if (
+        "Retry-After" in error.headers
+        or error.headers.get("X-RateLimit-Remaining") == "0"
+        or "rate limit" in str(error.reason).lower()
+    ):
+        return True
+    try:
+        return b"rate limit" in error.read().lower()
+    except (OSError, http.client.HTTPException):
+        return True  # lost the connection before the reason was known
+
+
+def build_request(url: str) -> urllib.request.Request:
+    request = urllib.request.Request(url)
+    parts = urllib.parse.urlsplit(url)
+    if GITHUB_TOKEN and (parts.scheme, parts.netloc) == ("https", "api.github.com"):
+        # urllib copies ordinary headers to whatever host a redirect names.
+        request.add_unredirected_header("Authorization", f"Bearer {GITHUB_TOKEN}")
+    return request
+
+
+def fetch(url: str) -> bytes:
+    """Download url, retrying rate limits, server errors and lost connections."""
+    for attempt in range(1, FETCH_ATTEMPTS + 1):
+        wait = FETCH_BACKOFF * 2 ** (attempt - 1)
+        # urllib records proxies and redirects on the request. Reusing one would
+        # send the token in cleartext through a proxy and trip its loop guard.
+        request = build_request(url)
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                return response.read()
+        except urllib.error.HTTPError as error:
+            error.add_note(f"URL: {url}")
+            limited = is_rate_limit(error)
+            if error.code < 500 and not limited:
+                raise
+            requested = requested_wait(error.headers)
+            wait = max(wait, requested or (RATE_LIMIT_WAIT if limited else 0))
+            if wait > FETCH_MAX_WAIT:
+                error.add_note(f"Gave up: the server asked to wait {wait:.0f}s")
+                raise
+            if attempt == FETCH_ATTEMPTS:
+                raise
+            reason = f"HTTP {error.code} {error.reason}"
+            error.close()
+        except (OSError, http.client.HTTPException) as error:
+            error.add_note(f"URL: {url}")
+            cause = getattr(error, "reason", error)
+            if attempt == FETCH_ATTEMPTS or isinstance(
+                cause, ssl.SSLCertVerificationError
+            ):
+                raise
+            reason = repr(cause)
+        print(f"{url}: {reason}; retrying in {wait:.0f}s", file=sys.stderr)
+        time.sleep(wait)
+    raise AssertionError("unreachable")
 
 
 def run(
@@ -164,8 +257,7 @@ def update_t3code_channel(
 
 def t3code_release_sources(version: str) -> dict:
     base_url = f"https://github.com/pingdotgg/t3code/releases/download/v{version}"
-    with urllib.request.urlopen(f"{base_url}/SHA256SUMS", timeout=60) as response:
-        checksums = response.read().decode("utf-8")
+    checksums = fetch(f"{base_url}/SHA256SUMS").decode("utf-8")
     hashes = {
         match.group(2): match.group(1)
         for match in re.finditer(
@@ -229,11 +321,7 @@ def update_t3code_desktop_nightly() -> tuple[bool, str | None]:
     asset_url = (
         f"https://github.com/pingdotgg/t3code/releases/download/v{latest}/{asset_name}"
     )
-    with urllib.request.urlopen(
-        f"https://api.github.com/repos/pingdotgg/t3code/releases/tags/v{latest}",
-        timeout=60,
-    ) as response:
-        release = json.load(response)
+    release = github_api(f"repos/pingdotgg/t3code/releases/tags/v{latest}")
     assets = [
         asset
         for asset in release["assets"]
@@ -319,8 +407,7 @@ def update_openclaw_codex_plugin() -> tuple[bool, str | None]:
     current = json.loads(sources_path.read_text())
     # Follow the gateway nix-openclaw ships, not npm's latest plugin. A hotfix
     # gateway such as 2026.7.1-2 runs plugins published at 2026.7.1.
-    with urllib.request.urlopen(NIX_OPENCLAW_REPORT, timeout=60) as response:
-        report = json.load(response)
+    report = json.loads(fetch(NIX_OPENCLAW_REPORT))
     latest = report["runtimePluginVersion"]
     openclaw_version = report["openclawVersion"]
     if (current["version"], current.get("openclawVersion")) == (latest, openclaw_version):
@@ -340,8 +427,7 @@ POSTHOG_CLI_TARGETS = {
 
 
 def github_api(path: str):
-    with urllib.request.urlopen(f"https://api.github.com/{path}", timeout=60) as response:
-        return json.load(response)
+    return json.loads(fetch(f"https://api.github.com/{path}"))
 
 
 def update_posthog_cli() -> tuple[bool, str | None]:
